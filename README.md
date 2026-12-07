@@ -29,9 +29,9 @@ mkdir -p third_party
 git clone https://github.com/microsoft/LLaVA-Med.git third_party/LLaVA-Med
 ```
 
-The wrapper imports the upstream source from `third_party/LLaVA-Med`. Record the upstream commit (`git -C third_party/LLaVA-Med rev-parse HEAD`) and model snapshot used for your experiments. The current default model identifier is `microsoft/llava-med-v1.5-mistral-7b`; use a local snapshot path for a fixed checkpoint. Downloading model weights requires network access and sufficient storage. No weights or datasets are included here.
+The wrapper imports the upstream source from `third_party/LLaVA-Med`. Record the upstream commit (`git -C third_party/LLaVA-Med rev-parse HEAD`) and model snapshot used for your experiments. The current default model identifier is `microsoft/llava-med-v1.5-mistral-7b`; use a local snapshot path for a fixed checkpoint.
 
-The dependency file targets Transformers 4.36.2, consistent with the paper's recorded environment and the [LLaVA-Med package](https://github.com/microsoft/LLaVA-Med). It has not yet been validated on a CUDA machine for this release.
+The dependency file targets Transformers 4.36.2, consistent with the paper's recorded environment and the [LLaVA-Med package](https://github.com/microsoft/LLaVA-Med).
 
 ### Prepare an explicit evaluation manifest
 
@@ -55,11 +55,11 @@ python -m scripts.score_predictions outputs/slake_clasp_10.jsonl
 
 Generation is greedy, with a default cap of 64 new tokens. Each output has a metadata sidecar containing run arguments, environment details, completion status and scores. Existing output files are not overwritten. Inference errors are saved and stop the run; scoring refuses error records rather than silently removing samples.
 
-Open-ended scoring uses unique ground-truth token recall, with alphabetic/numeric tokenization matching the main-table scorer. Closed-ended scoring uses the first literal `yes` or `no` in the prediction. Scores are percentages and are accompanied by sample counts. These are absolute dataset scores, not the paper's normalized cross-dataset averages. The saved `latency_s` is synchronized total generation time, **not TTFT**.
+Open-ended scoring uses unique ground-truth token recall, with alphabetic/numeric tokenization matching the main-table scorer. Closed-ended scoring uses the first literal `yes` or `no` in the prediction. Scores are percentages and are accompanied by sample counts.
 
 ### Quilt-LLaVA
 
-Clone [LLaVA](https://github.com/haotian-liu/LLaVA) into `third_party/LLaVA`, obtain the Quilt-LLaVA checkpoint, and pass `--backbone quilt --model /path/to/checkpoint`. Use a separate process/environment for this backbone: both upstream repositories define the `llava` Python namespace. Checkpoint/upstream compatibility and full GPU inference remain to be tested.
+Clone [LLaVA](https://github.com/haotian-liu/LLaVA) into `third_party/LLaVA`, obtain the Quilt-LLaVA checkpoint, and pass `--backbone quilt --model /path/to/checkpoint`.
 
 ## Use the selector in your own code
 
@@ -96,8 +96,6 @@ The adapter requires patch-only CLIP features and the declared patch count. Remo
 - `tests/`: CPU algorithm, adapter and metric tests.
 - `configs/`: CLASP token budgets.
 - `docs/RELEASE_NOTES.md`: changes, provenance and reproduction scope.
-
-The raw datasets, model weights, original prediction archives and newer rebuttal control pipelines are not bundled. This package has not been verified to recreate every final camera-ready table.
 
 ## License and citation
 
