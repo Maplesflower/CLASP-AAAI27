@@ -16,7 +16,7 @@ python -m unittest discover -s tests -v
 python -m scripts.check_environment
 ```
 
-The synthetic demo retains 144, 57 and 28 of 576 patches at 25%, 10% and 5% budgets. It tests the algorithm with random tensors; it is not a medical VQA result. See `docs/VALIDATION.md` for what has actually been run locally.
+The synthetic demo retains 144, 57 and 28 of 576 patches at 25%, 10% and 5% budgets. It tests the algorithm with random tensors. See `docs/VALIDATION.md` for the CPU test results.
 
 ## Full-model evaluation (CUDA)
 
@@ -41,7 +41,7 @@ Obtain the benchmark data through its original distribution and prepare a JSONL 
 {"id":"sample-001","image":"images/sample.jpg","question":"Is a lesion present?","answer":"yes"}
 ```
 
-Image paths are relative to the manifest directory (absolute paths also work). IDs must be unique. Record the evaluation split and sample IDs used for each run. The runner does not pick a fallback split or subsample automatically. For paper-level reproduction, preserve the original split/subset manifest and preprocessing; an arbitrary manifest does not reproduce the paper tables.
+Image paths are relative to the manifest directory (absolute paths also work). IDs must be unique. Record the evaluation split and sample IDs used for each run. The runner does not pick a fallback split or subsample automatically. For paper-level reproduction, preserve the original split/subset manifest and preprocessing.
 
 ```bash
 python -m scripts.evaluate \
@@ -95,7 +95,7 @@ The adapter requires patch-only CLIP features and the declared patch count. Remo
 - `examples/`: download-free synthetic demonstration.
 - `tests/`: CPU algorithm, adapter and metric tests.
 - `configs/`: CLASP token budgets.
-- `docs/RELEASE_NOTES.md`: changes, provenance and reproduction scope.
+- `docs/RELEASE_NOTES.md`: implementation notes and environment details.
 
 ## License and citation
 

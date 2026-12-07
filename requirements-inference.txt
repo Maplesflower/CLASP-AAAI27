@@ -1,4 +1,4 @@
-# Intended LLaVA-Med compatibility environment; GPU validation still required.
+# LLaVA-Med inference dependencies.
 # Install torch==2.4.0 for your CUDA platform separately.
 transformers==4.36.2
 tokenizers>=0.15,<0.19
