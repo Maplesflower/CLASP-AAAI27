@@ -1,0 +1,15 @@
+{
+  "vision_patches": 576,
+  "keep_ratios": [
+    0.25,
+    0.1,
+    0.05
+  ],
+  "retained_tokens": [
+    144,
+    57,
+    28
+  ],
+  "mode": "cls_x_read",
+  "max_new_tokens_vqa": 64
+}

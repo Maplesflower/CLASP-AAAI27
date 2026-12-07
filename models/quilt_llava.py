@@ -1,0 +1,98 @@
+"""Quilt-LLaVA inference wrapper.
+
+Quilt-LLaVA = LLaVA-1.5-7B (Vicuna) fine-tuned on Quilt-1M pathology image-text pairs.
+Same CLIP-ViT-L/14-336 vision tower as LLaVA-Med-v1.5, so the CLASP
+pruner (which patches the vision tower) applies without modification.
+"""
+import os, sys, time
+import torch
+from PIL import Image
+
+from clasp.paths import THIRD_PARTY, QUILT_LLAVA
+sys.path.insert(0, f"{THIRD_PARTY}/LLaVA")
+
+from llava.model.language_model.llava_llama import LlavaLlamaForCausalLM
+from llava.mm_utils import process_images, tokenizer_image_token
+from llava.constants import (
+    IMAGE_TOKEN_INDEX, DEFAULT_IMAGE_TOKEN,
+    DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN,
+)
+from llava.conversation import conv_templates
+from transformers import AutoTokenizer
+
+
+QUILT_PATH = QUILT_LLAVA
+
+
+class QuiltLlavaInferencer:
+    def __init__(self, snapshot: str = QUILT_PATH, device: str = "cuda:0",
+                 conv_mode: str = "vicuna_v1"):
+        if not device.startswith("cuda:") or not torch.cuda.is_available():
+            raise RuntimeError("Full-model inference requires a CUDA device, e.g. cuda:0")
+        self.snapshot = snapshot
+        self.device = device
+        self.conv_mode = conv_mode
+
+        print(f"[QuiltLlava] loading from {snapshot}", flush=True)
+        t0 = time.time()
+        self.tokenizer = AutoTokenizer.from_pretrained(snapshot, use_fast=False)
+        self.model = LlavaLlamaForCausalLM.from_pretrained(
+            snapshot,
+            torch_dtype=torch.float16,
+            low_cpu_mem_usage=True,
+            device_map={"": int(device.split(":")[-1])} if device.startswith("cuda:") else "auto",
+        )
+        vt = self.model.get_vision_tower()
+        if not vt.is_loaded:
+            vt.load_model()
+        vt.to(device=device, dtype=torch.float16)
+        self.image_processor = vt.image_processor
+        self.model.eval()
+        print(f"[QuiltLlava] loaded in {time.time()-t0:.1f}s  "
+              f"GPU mem={torch.cuda.memory_allocated(int(device.split(':')[-1]))/1e9:.2f}GB",
+              flush=True)
+
+    def _build_prompt(self, question: str) -> str:
+        conv = conv_templates[self.conv_mode].copy()
+        if getattr(self.model.config, "mm_use_im_start_end", False):
+            qs = DEFAULT_IM_START_TOKEN + DEFAULT_IMAGE_TOKEN + DEFAULT_IM_END_TOKEN + "\n" + question
+        else:
+            qs = DEFAULT_IMAGE_TOKEN + "\n" + question
+        conv.append_message(conv.roles[0], qs)
+        conv.append_message(conv.roles[1], None)
+        return conv.get_prompt()
+
+    @torch.inference_mode()
+    def infer(self, image: Image.Image, question: str, max_new_tokens: int = 128) -> dict:
+        image = image.convert("RGB")
+        prompt = self._build_prompt(question)
+        input_ids = tokenizer_image_token(
+            prompt, self.tokenizer, IMAGE_TOKEN_INDEX, return_tensors="pt"
+        ).unsqueeze(0).to(self.device)
+        image_tensor = process_images([image], self.image_processor, self.model.config).to(
+            self.device, dtype=torch.float16
+        )
+
+        torch.cuda.synchronize(self.device)
+        t0 = time.perf_counter()
+        output_ids = self.model.generate(
+            input_ids,
+            images=image_tensor,
+            image_sizes=[image.size],
+            do_sample=False,
+            max_new_tokens=max_new_tokens,
+            use_cache=True,
+        )
+        torch.cuda.synchronize(self.device)
+        elapsed = time.perf_counter() - t0
+
+        new_tokens = output_ids[0]
+        answer = self.tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+
+        return {
+            "answer": answer,
+            "latency_s": round(elapsed, 3),
+            "input_tokens": int(input_ids.shape[1]),
+            "output_tokens": int(new_tokens.shape[0]),
+            "image_size": list(image.size),
+        }
